@@ -1,7 +1,8 @@
 # cbf2nxmx
 
-Convert a sweep of CBF images with full imgCIF headers to one NXmx HDF5 file.
-The output reads in DIALS (`dials.import`) and in `mxi_import` with the same
+Convert a sweep of CBF images to one NXmx HDF5 file. The geometry comes from the
+imgCIF axis tables where the images have them, otherwise ([mini-CBF](#mini-cbf))
+from the PILATUS header and a beamline profile. The output reads in DIALS (`dials.import`) and in `mxi_import` with the same
 geometry as `dials.import` gives for the CBFs.
 
 ```
@@ -24,6 +25,8 @@ Images may be compressed: `.cbf.bz2` or `.cbf.gz`.
 | `--image-range a,b` | all | 1-based, inclusive |
 | `--nproc` | all cores | decoding processes |
 | `--polarization` | off | write the CBF's polarisation ratio (dxtbx ignores it in CBF, so it changes DIALS' answer) |
+| `--goniometer AXIS` | by serial number | mini-CBF: the rotation axis, `x`, `-x`, `y`, `-y` or `x,y,z` |
+| `--profile FILE` | by serial number | mini-CBF: goniometer and detector directions, JSON |
 | `--no-md5`, `--no-consistency-check` | | skip the checksum / header-agreement checks |
 
 ## Pixels
@@ -40,7 +43,8 @@ Either way they are also recorded in `pixel_mask` (bit 0 gap, bit 1 bad, the
 union over all frames). Other negative values are marked bad and counted in
 the provenance note. `saturation_value` is the CBF's
 `_array_intensities.overload` - 1, which is dxtbx's trusted maximum for the
-CBF, capped at the type's largest count; `underload_value` is 0.
+CBF, capped at the type's largest count; `underload_value` is 0. For a mini-CBF
+it is `Count_cutoff` itself, again as dxtbx has it.
 
 ## Geometry
 
@@ -66,6 +70,56 @@ angles, dates and binary details; only the scan axis moves; even steps (to
 1e-3 deg); a single goniometer chain; translation element axes; a source
 along -z; MD5 of every binary.
 
+## Mini-CBF
+
+Without imgCIF axis tables, `cbf2nxmx.mini` fills them in and the rest is as
+above, checks included:
+
+* **Detector:** perpendicular to the beam, `Detector_distance` from the sample,
+  with the beam striking it at `Beam_xy`; fast is +x and slow -y. A non-zero
+  `Detector_2theta` is refused.
+* **Scan:** `Start_angle` and `Angle_increment`.
+* **Goniometer:** one horizontal axis, +x, unless the detector's serial number
+  is known to need another, or you say otherwise. A guess is reported as a note.
+
+Axes are in the imgCIF frame, the numbers of DIALS'
+`geometry.goniometer.axis`: y is up, z points to the source, and x is to the
+right looking along the beam. XDS' `ROTATION_AXIS` has y and z reversed.
+
+```
+cbf2nxmx x_00001.cbf -o x.nxs                      # by serial number, else +x
+cbf2nxmx x_00001.cbf -o x.nxs --goniometer -x      # horizontal, reversed
+cbf2nxmx x_00001.cbf -o x.nxs --profile kappa.json
+```
+
+The table of serial numbers is in `mini.py`. APS 24-ID-E (E-32-0108) was
+checked by indexing: +x indexes 98.5% of the spots of a 2 degree wedge, and -x,
++y and -y fail. The others are dxtbx's. Some detectors have a goniometer in
+dxtbx that depends on the date or on more than one axis; those are refused until
+you give `--goniometer` or `--profile`.
+
+A profile is for a goniometer of several axes or a turned detector. Every field
+is optional:
+
+```json
+{
+  "name": "my beamline",
+  "source": "written as the source's name",
+  "goniometer": [
+    {"name": "phi", "vector": [1, 0, 0], "angle": "Phi"},
+    {"name": "kappa", "vector": [0.914, 0.279, -0.297], "angle": "Kappa"},
+    {"name": "omega", "vector": [1, 0, 0]}
+  ],
+  "scan_axis": "omega",
+  "fast": [1, 0, 0],
+  "slow": [0, -1, 0]
+}
+```
+
+The goniometer's axes are innermost (nearest the sample) first. `angle` is in
+degrees, or the header key that holds it; without one it is 0. The scan axis
+takes `Start_angle`, whatever its `angle` says. Vectors are made unit length.
+
 ## Checking a conversion
 
 ```
@@ -87,10 +141,12 @@ dxtbx's reading rules in numpy). It reports these as expected differences:
 * the panel's mask list: PILATUS module gaps, which are in `pixel_mask` here;
 * identifiers and axis names.
 
+The image range does count as a difference: NXmx images are numbered from 1,
+whatever number the first CBF had.
+
 ## Not yet
 
-* True mini-CBF (no imgCIF axis tables): a header-only geometry path with
-  beamline profiles.
+* Mini-CBF with the detector swung out in two-theta.
 * Several arrays or detector elements per image; moving detectors;
   `decreasing` array directions or non-zero element displacements (handled,
   but untested against dxtbx).

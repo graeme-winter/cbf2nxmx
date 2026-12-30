@@ -1,6 +1,7 @@
 """A sweep's geometry and metadata from its CBF headers, in the imgCIF frame.
 
-The imgCIF axis tables are the authority for geometry. The PILATUS header
+The imgCIF axis tables are the authority for geometry; an image without them
+(a mini-CBF) has them filled in from its header by mini.py. The PILATUS header
 supplies what imgCIF leaves out: sensor material and thickness, the count
 cutoff (if _array_intensities.overload is missing), exposure and the
 detector's name.
@@ -21,6 +22,7 @@ import numpy as np
 
 from .cbf import CbfFile, read_header
 from .cif import CifBlock
+from .mini import Profile, ProfileError, fill_tables, find_profile
 
 __all__ = ["Axis", "Module", "Sweep", "build_sweep", "GeometryError"]
 
@@ -286,7 +288,46 @@ def frame_number(path: Path) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def build_sweep(paths: Sequence[str | Path], check_consistency: bool = True) -> Sweep:
+def _fill_mini(headers: list[CbfFile], profile: Profile | None, axis, notes) -> list[CbfFile]:
+    """Mini-CBFs with their axis tables filled in; full CBFs as they are."""
+    first = headers[0]
+    if first.block.table("axis"):
+        if profile is not None or axis is not None:
+            raise GeometryError(
+                f"{first.path.name} has imgCIF axis tables, which define its geometry: "
+                "a goniometer or profile applies only to images without them"
+            )
+        return headers
+    if first.header is None:
+        raise GeometryError("neither an _axis table nor a PILATUS header")
+    try:
+        if profile is None:
+            profile, warning = find_profile(first, stated=axis is not None)
+            if warning:
+                notes.append(warning)
+        if axis is not None:
+            profile = profile.with_axis(axis)
+        out = [fill_tables(c, profile) for c in headers]
+    except ProfileError as e:
+        raise GeometryError(str(e)) from e
+    chain = ", ".join(f"{a.name} {tuple(a.vector)}" for a in profile.goniometer)
+    notes.append(
+        f"no imgCIF axis tables: geometry from the PILATUS header and the profile "
+        f"'{profile.name}': goniometer {chain}; detector fast {tuple(profile.fast)}, "
+        f"slow {tuple(profile.slow)}"
+    )
+    return out
+
+
+def build_sweep(
+    paths: Sequence[str | Path],
+    check_consistency: bool = True,
+    profile: Profile | None = None,
+    axis: Sequence[float] | None = None,
+) -> Sweep:
+    """`profile` and `axis` (a single rotation axis, in place of the profile's
+    goniometer) are for mini-CBF only; by default the detector's serial number
+    picks the profile."""
     files = [Path(p) for p in paths]
     if not files:
         raise GeometryError("no images")
@@ -301,11 +342,9 @@ def build_sweep(paths: Sequence[str | Path], check_consistency: bool = True) -> 
 
     notes: list[str] = []
     headers = [read_header(p) for p in files]
-    first = headers[0]
-    block = first.block
-    axes = _axes(block)
 
     if check_consistency:
+        first = headers[0]
         sig0 = _signature(first)
         for c in headers[1:]:
             d = _diff(sig0, _signature(c))
@@ -313,6 +352,11 @@ def build_sweep(paths: Sequence[str | Path], check_consistency: bool = True) -> 
                 raise GeometryError(
                     f"{c.path.name} differs from {first.path.name}: " + "; ".join(d[:5])
                 )
+
+    headers = _fill_mini(headers, profile, axis, notes)
+    first = headers[0]
+    block = first.block
+    axes = _axes(block)
 
     per_frame = [_frame_values(c.block, axes) for c in headers]
     values = {

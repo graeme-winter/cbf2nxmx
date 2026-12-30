@@ -45,7 +45,8 @@ class PilatusHeader:
     oscillation_axis: str | None = None
 
     # The keys whose values change from one image to the next in a sweep.
-    VARYING = ("Start_angle", "Omega", "Phi", "Chi", "Kappa", "Detector_2theta")
+    VARYING = ("Start_angle", "Omega", "Phi", "Chi", "Kappa", "Detector_2theta",
+               "Ring_current")
 
 
 _MATERIALS = {"silicon": "Si", "cdte": "CdTe", "gaas": "GaAs", "germanium": "Ge"}
