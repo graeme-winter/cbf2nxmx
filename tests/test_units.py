@@ -114,6 +114,11 @@ def test_pilatus_header():
     assert h.angles_deg["Start_angle"] == -145.0
 
 
+def test_header_date_with_utc_offset():
+    for date in ("2026-12-04T17:00:35.305347-06:00", "2026-12-04T23:00:35Z"):
+        assert parse_header(f"# {date}\n").date == date
+
+
 def test_dtype_choice():
     assert choose_dtype("auto", 65534) is np.uint16
     assert choose_dtype("auto", 65535) is np.int32

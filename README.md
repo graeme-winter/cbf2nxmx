@@ -92,4 +92,4 @@ dxtbx's reading rules in numpy). It reports these as expected differences:
 * Several arrays or detector elements per image; moving detectors;
   `decreasing` array directions or non-zero element displacements (handled,
   but untested against dxtbx).
-* Time zones: CBF dates carry none and are written as given.
+* Time zones: dates are written as given, and most CBF carry no UTC offset.

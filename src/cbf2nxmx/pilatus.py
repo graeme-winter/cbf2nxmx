@@ -12,7 +12,9 @@ from dataclasses import dataclass, field
 __all__ = ["PilatusHeader", "parse_header"]
 
 _NUM = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
-_DATE = re.compile(r"^#\s*(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?)\s*$")
+_DATE = re.compile(
+    r"^#\s*(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[-+]\d\d:?\d\d)?)\s*$"
+)
 _DATE_SLASH = re.compile(r"^#\s*(\d{4}/\w{3}/\d\d \d\d:\d\d:\d\d(?:\.\d+)?)\s*$")
 
 
