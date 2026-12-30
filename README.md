@@ -11,6 +11,8 @@ cbf2nxmx 'l-cyst_01_#####.cbf' -o l-cyst_01.nxs --dtype uint16 --overflow clip
 cbf2nxmx 'x_*.cbf' -o x_master.h5 --frames-per-file 1000   # data files + VDS
 ```
 
+Images may be compressed: `.cbf.bz2` or `.cbf.gz`.
+
 ## Options
 
 | option | default | |

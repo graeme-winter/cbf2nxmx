@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+import bz2
+import gzip
 import hashlib
 import re
 from dataclasses import dataclass
@@ -46,8 +48,12 @@ class CbfFile:
     cif_text: str
 
 
+def _open(path: Path):
+    return {".bz2": bz2.open, ".gz": gzip.open}.get(path.suffix, open)(path, "rb")
+
+
 def _read_until_marker(path: Path, chunk: int = 16384) -> bytes:
-    with open(path, "rb") as f:
+    with _open(path) as f:
         data = b""
         while True:
             more = f.read(chunk)
@@ -124,7 +130,7 @@ _TYPES = {
 def read_pixels(cbf: CbfFile, check_md5: bool = True) -> np.ndarray:
     """The image as int64-safe int32 (slow, fast)."""
     b = cbf.binary
-    with open(cbf.path, "rb") as f:
+    with _open(cbf.path) as f:
         f.seek(b.data_offset)
         data = f.read(b.size)
     if len(data) != b.size:
