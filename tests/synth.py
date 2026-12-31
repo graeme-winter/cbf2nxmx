@@ -1,4 +1,4 @@
-"""Synthetic full-imgCIF CBF files for tests."""
+"""Synthetic CBF files for tests: full imgCIF, and mini-CBF."""
 
 from __future__ import annotations
 
@@ -147,6 +147,29 @@ ARRAY1 1 linear 1.0 . {cutoff} -1
 _array_data.data
 ;
 """
+    _write(path, text, data)
+
+
+def make_mini(path: Path, data: np.ndarray, header: str):
+    """A mini-CBF: the PILATUS header and nothing else."""
+    text = f"""###CBF: VERSION 1.5, synthetic
+
+data_synthetic
+
+_array_data.header_convention "PILATUS_1.2"
+_array_data.header_contents
+;
+{header.strip()}
+;
+
+_array_data.data
+;
+"""
+    _write(path, text, data)
+
+
+def _write(path: Path, text: str, data: np.ndarray):
+    slow, fast = data.shape
     binary = encode(data)
     md5 = base64.b64encode(hashlib.md5(binary).digest()).decode()
     mime = (

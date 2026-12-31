@@ -1,11 +1,16 @@
 """Synthetic sweeps with awkward geometry: written, read back, compared with
 the geometry computed directly from the imgCIF axes."""
 
+import bz2
+import gzip
+
 import h5py
 import hdf5plugin  # noqa: F401
 import numpy as np
 import pytest
 
+from cbf2nxmx.cbf import read_header, read_pixels
+from cbf2nxmx.cli import expand
 from cbf2nxmx.compare import goniometer_matrices
 from cbf2nxmx.frames import compose
 from cbf2nxmx.geometry import GeometryError, build_sweep
@@ -106,6 +111,18 @@ def test_origin_by_hand(tmp_path):
     local = local + np.array([-1.25, 0, 0]) + np.array([0, 2.5, 0]) + np.array([0, 0, -123.4])
     assert np.allclose(origin, R @ local)
     assert np.allclose(fast, R @ [0, 1, 0])
+
+
+@pytest.mark.parametrize("module", [bz2, gzip])
+def test_compressed_images(tmp_path, module):
+    suffix = {bz2: ".bz2", gzip: ".gz"}[module]
+    for p in write_sweep(tmp_path, n=2):
+        p.with_name(p.name + suffix).write_bytes(module.compress(p.read_bytes()))
+    plain = expand([str(tmp_path / "s_00001.cbf")])
+    packed = expand([str(tmp_path / f"s_00001.cbf{suffix}")])
+    assert len(packed) == 2
+    for a, b in zip(plain, packed):
+        assert (read_pixels(read_header(a)) == read_pixels(read_header(b))).all()
 
 
 def test_vds_split(tmp_path):

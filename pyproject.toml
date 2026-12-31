@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cbf2nxmx"
 dynamic = ["version"]
-description = "Convert CBF image sweeps (full imgCIF headers) to NXmx HDF5"
+description = "Convert CBF image sweeps to NXmx HDF5"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "BSD-3-Clause" }
